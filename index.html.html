@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simulador de Taxas - Point</title>
+  <style>
+    :root { --bg:#0b0f14; --card:#121925; --muted:#93a4b8; --text:#eaf1fb; --accent:#4aa3ff; --danger:#ff5a6a; }
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial}
+    body{margin:0;background:linear-gradient(180deg,#070a0f,#0b0f14);color:var(--text)}
+    header{padding:18px 16px;border-bottom:1px solid rgba(255,255,255,.06);position:sticky;top:0;background:rgba(11,15,20,.9);backdrop-filter:blur(10px)}
+    header h1{margin:0;font-size:16px}
+    header p{margin:6px 0 0;color:var(--muted);font-size:12px}
+    main{max-width:980px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr;gap:12px}
+    @media(min-width:900px){ main{grid-template-columns:1fr 1fr} }
+    .card{background:rgba(18,25,37,.92);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:14px}
+    .card h2{margin:0 0 10px;font-size:14px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .field{display:flex;flex-direction:column;gap:6px}
+    label{font-size:12px;color:var(--muted)}
+    input,select,textarea{border-radius:10px;border:1px solid rgba(255,255,255,.10);background:#0c121b;color:var(--text);padding:10px 10px;font-size:14px;outline:none}
+    input:focus,select:focus,textarea:focus{border-color:rgba(74,163,255,.6);box-shadow:0 0 0 3px rgba(74,163,255,.15)}
+    .kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+    .k{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:10px}
+    .k .t{font-size:12px;color:var(--muted)}
+    .k .v{margin-top:6px;font-size:18px;font-weight:650}
+    .small{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.35}
+    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    button{border:0;border-radius:10px;padding:10px 12px;background:var(--accent);color:#04101e;font-weight:700;cursor:pointer}
+    button.secondary{background:rgba(255,255,255,.08);color:var(--text);border:1px solid rgba(255,255,255,.10)}
+    button.danger{background:rgba(255,90,106,.16);color:var(--danger);border:1px solid rgba(255,90,106,.35)}
+    table{width:100%;border-collapse:separate;border-spacing:0 8px}
+    th{font-size:12px;color:var(--muted);text-align:left;font-weight:600}
+    td{padding:0}
+    td input{width:100%}
+    .mono{font-variant-numeric:tabular-nums}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Simulador de Taxas (Point) — PC + Android + iOS</h1>
+  <p>Modo Cobrar/Receber • Parcelado Vendedor/Cliente • Taxas editáveis (salvas neste dispositivo).</p>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Simulação</h2>
+
+    <div class="row">
+      <div class="field">
+        <label>Valor (R$)</label>
+        <input id="valor" class="mono" type="number" step="0.01" value="100.00" />
+      </div>
+      <div class="field">
+        <label>Modo</label>
+        <select id="modo">
+          <option value="cobrar">Cobrar (valor é o que passa na máquina)</option>
+          <option value="receber">Receber (valor é o líquido desejado)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <div class="field">
+        <label>Método</label>
+        <select id="metodo">
+          <option value="debito">Débito</option>
+          <option value="credito">Crédito</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Parcelas</label>
+        <select id="parcelas"></select>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <div class="field">
+        <label>Tipo de parcelado</label>
+        <select id="tipo">
+          <option value="vendedor">Parcelado vendedor</option>
+          <option value="cliente">Parcelado cliente</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Taxa vendedor aplicada (p)</label>
+        <input id="taxaMostrada" class="mono" type="text" disabled />
+      </div>
+    </div>
+
+    <div class="kpi">
+      <div class="k">
+        <div class="t">Valor na máquina (B)</div>
+        <div class="v mono" id="kB">—</div>
+      </div>
+      <div class="k">
+        <div class="t">Líquido vendedor (L)</div>
+        <div class="v mono" id="kL">—</div>
+      </div>
+      <div class="k">
+        <div class="t">Total pago pelo cliente</div>
+        <div class="v mono" id="kTotalCli">—</div>
+      </div>
+      <div class="k">
+        <div class="t">Parcela do cliente</div>
+        <div class="v mono" id="kParcelaCli">—</div>
+      </div>
+    </div>
+
+    <div class="small" id="obs"></div>
+
+    <div class="btns">
+      <button id="btnCopiar">Copiar resumo</button>
+      <button class="secondary" id="btnReset">Resetar taxas p/ padrão</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Taxas (editáveis)</h2>
+    <div class="small">
+      Edite para bater com a Point. Para crédito, o ideal é preencher 1x..18x com a “taxa final” do vendedor.
+      Para parcelado cliente, preencha o fator (total_cliente / valor_na_maquina).
+    </div>
+
+    <h3 style="margin:12px 0 6px;font-size:13px">Taxa do vendedor (p_vend) — por método e parcelas</h3>
+    <table>
+      <thead>
+        <tr><th>Método</th><th>Parcelas</th><th>Taxa (%)</th></tr>
+      </thead>
+      <tbody id="tbTaxasVend"></tbody>
+    </table>
+
+    <h3 style="margin:12px 0 6px;font-size:13px">Fator do cliente (F_cli) — por parcelas (parcelado cliente)</h3>
+    <table>
+      <thead>
+        <tr><th>Parcelas</th><th>Fator</th><th>Equiv. em %</th></tr>
+      </thead>
+      <tbody id="tbFatorCli"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+  const fmtBRL = (v) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v||0);
+  const fmtPct = (p) => ((p||0)*100).toFixed(2).replace('.',',') + '%';
+
+  const DEFAULTS = {
+    taxasVend: {
+      debito: { 1: 0.0099 },
+      credito: {
+        1: 0.0305,
+        2: 0.0499 // você pode ajustar; complete 3..18 para bater 100% com a Point
+      }
+    },
+    fatorCli: {
+      2: 1.0240,
+      3: 1.0359,
+      6: 1.0722,
+      12: 1.1436,
+      18: 1.2168
+    }
+  };
+
+  const STORAGE_KEY = 'point_sim_v1';
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return structuredClone(DEFAULTS);
+      const obj = JSON.parse(raw);
+      return {
+        taxasVend: obj.taxasVend || structuredClone(DEFAULTS.taxasVend),
+        fatorCli: obj.fatorCli || structuredClone(DEFAULTS.fatorCli)
+      };
+    }catch(e){
+      return structuredClone(DEFAULTS);
+    }
+  }
+  function saveData(){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA));
+  }
+
+  let DATA = loadData();
+
+  const elValor = document.getElementById('valor');
+  const elModo = document.getElementById('modo');
+  const elMetodo = document.getElementById('metodo');
+  const elParcelas = document.getElementById('parcelas');
+  const elTipo = document.getElementById('tipo');
+  const elTaxaMostrada = document.getElementById('taxaMostrada');
+
+  const kB = document.getElementById('kB');
+  const kL = document.getElementById('kL');
+  const kTotalCli = document.getElementById('kTotalCli');
+  const kParcelaCli = document.getElementById('kParcelaCli');
+  const obs = document.getElementById('obs');
+
+  function parcelasOptions(){
+    elParcelas.innerHTML = '';
+    for(let i=1;i<=18;i++){
+      const op = document.createElement('option');
+      op.value = String(i);
+      op.textContent = `${i}x`;
+      elParcelas.appendChild(op);
+    }
+    elParcelas.value = '2';
+  }
+
+  function getPVend(metodo, n){
+    const m = DATA.taxasVend[metodo] || {};
+    const v = m[n];
+    return (typeof v === 'number') ? v : 0;
+  }
+
+  function getFCliente(n){
+    const v = DATA.fatorCli[n];
+    return (typeof v === 'number') ? v : 1;
+  }
+
+  function recompute(){
+    const valor = Number(elValor.value || 0);
+    const modo = elModo.value; // cobrar | receber
+    const metodo = elMetodo.value; // debito | credito
+    const n = Number(elParcelas.value || 1);
+    const tipo = elTipo.value; // vendedor | cliente
+
+    // ajustes básicos
+    if(metodo === 'debito'){
+      if(n !== 1) elParcelas.value = '1';
+    }
+
+    const p = getPVend(metodo, Number(elParcelas.value));
+    elTaxaMostrada.value = fmtPct(p);
+
+    const F = (tipo === 'cliente' && Number(elParcelas.value) >= 2) ? getFCliente(Number(elParcelas.value)) : 1;
+
+    let B, L;
+    if(modo === 'cobrar'){
+      B = valor;
+      L = B * (1 - p);
+    }else{
+      L = valor;
+      B = (1 - p) === 0 ? 0 : (L / (1 - p));
+    }
+
+    const totalCli = B * F;
+    const parcCli = (Number(elParcelas.value) > 0) ? (totalCli / Number(elParcelas.value)) : 0;
+
+    kB.textContent = fmtBRL(B);
+    kL.textContent = fmtBRL(L);
+    kTotalCli.textContent = fmtBRL(totalCli);
+    kParcelaCli.textContent = fmtBRL(parcCli);
+
+    const descontoVend = B - L;
+    const extraCli = (tipo === 'cliente') ? (totalCli - B) : 0;
+
+    obs.innerHTML = `
+      <div>Desconto do vendedor: <span class="mono">${fmtBRL(descontoVend)}</span> (${fmtPct(p)})</div>
+      <div>Extra do parcelado cliente: <span class="mono">${fmtBRL(extraCli)}</span>${tipo==='cliente' ? ` (F=${F.toFixed(4)})` : ''}</div>
+    `;
+  }
+
+  // UI de edição
+  function renderTaxasVendTable(){
+    const tb = document.getElementById('tbTaxasVend');
+    tb.innerHTML = '';
+
+    const methods = ['debito','credito'];
+    methods.forEach(met=>{
+      for(let n=1;n<=18;n++){
+        if(met==='debito' && n!==1) continue;
+        const tr = document.createElement('tr');
+
+        const tdM = document.createElement('td');
+        tdM.textContent = met;
+
+        const tdN = document.createElement('td');
+        tdN.textContent = `${n}x`;
+
+        const tdP = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.step = '0.0001';
+        inp.className = 'mono';
+        const cur = getPVend(met, n);
+        inp.value = cur ? (cur*100).toFixed(4) : '';
+        inp.placeholder = 'ex: 4.9900';
+        inp.addEventListener('input', () => {
+          const valPct = Number(inp.value);
+          if(!DATA.taxasVend[met]) DATA.taxasVend[met] = {};
+          if(Number.isFinite(valPct) && inp.value !== ''){
+            DATA.taxasVend[met][n] = valPct/100;
+          }else{
+            delete DATA.taxasVend[met][n];
+          }
+          saveData();
+          recompute();
+        });
+        tdP.appendChild(inp);
+
+        tr.appendChild(tdM); tr.appendChild(tdN); tr.appendChild(tdP);
+        tb.appendChild(tr);
+      }
+    });
+  }
+
+  function renderFatorCliTable(){
+    const tb = document.getElementById('tbFatorCli');
+    tb.innerHTML = '';
+
+    for(let n=2;n<=18;n++){
+      const tr = document.createElement('tr');
+
+      const tdN = document.createElement('td');
+      tdN.textContent = `${n}x`;
+
+      const tdF = document.createElement('td');
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.step = '0.0001';
+      inp.className = 'mono';
+      const cur = getFCliente(n);
+      inp.value = (cur && cur!==1) ? cur.toFixed(4) : '';
+      inp.placeholder = 'ex: 1.0722';
+      inp.addEventListener('input', () => {
+        const v = Number(inp.value);
+        if(Number.isFinite(v) && inp.value !== ''){
+          DATA.fatorCli[n] = v;
+        }else{
+          delete DATA.fatorCli[n];
+        }
+        saveData();
+        renderFatorCliTable();
+        recompute();
+      });
+      tdF.appendChild(inp);
+
+      const tdEq = document.createElement('td');
+      const v = getFCliente(n);
+      const eq = (v-1)*100;
+      tdEq.textContent = (v && v!==1) ? (eq.toFixed(2).replace('.',',') + '%') : '—';
+
+      tr.appendChild(tdN); tr.appendChild(tdF); tr.appendChild(tdEq);
+      tb.appendChild(tr);
+    }
+  }
+
+  document.getElementById('btnCopiar').addEventListener('click', async () => {
+    const modo = elModo.value;
+    const metodo = elMetodo.value;
+    const n = Number(elParcelas.value);
+    const tipo = elTipo.value;
+
+    const valor = Number(elValor.value || 0);
+    const p = getPVend(metodo, n);
+    const F = (tipo === 'cliente' && n>=2) ? getFCliente(n) : 1;
+
+    let B, L;
+    if(modo === 'cobrar'){ B = valor; L = B*(1-p); } else { L = valor; B = L/(1-p); }
+    const totalCli = B*F;
+    const parcCli = totalCli/n;
+
+    const texto =
+`Simulação (${metodo}, ${n}x, ${tipo}, modo ${modo}):
+- Valor na máquina: ${fmtBRL(B)}
+- Cliente paga total: ${fmtBRL(totalCli)} (${n}x de ${fmtBRL(parcCli)})
+- Vendedor recebe líquido: ${fmtBRL(L)}
+- Taxa vendedor: ${fmtPct(p)}`;
+
+    try{
+      await navigator.clipboard.writeText(texto);
+      alert('Resumo copiado!');
+    }catch(e){
+      prompt('Copie:', texto);
+    }
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    if(!confirm('Resetar taxas para o padrão?')) return;
+    DATA = structuredClone(DEFAULTS);
+    saveData();
+    renderTaxasVendTable();
+    renderFatorCliTable();
+    recompute();
+  });
+
+  [elValor, elModo, elMetodo, elParcelas, elTipo].forEach(el => el.addEventListener('change', recompute));
+  elValor.addEventListener('input', recompute);
+
+  // init
+  parcelasOptions();
+  renderTaxasVendTable();
+  renderFatorCliTable();
+  recompute();
+</script>
+</body>
+</html>
